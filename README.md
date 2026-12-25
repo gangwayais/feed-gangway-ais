@@ -282,6 +282,6 @@ Open an issue with the [feeding help template](https://github.com/gangwayais/fee
 
 The text of this repository is published under the [Creative Commons Attribution 4.0 International licence](LICENSE). You may copy and adapt it, in a forum post or in your own setup guide for example, as long as you credit Gangway AIS and link here. The example configuration files in [examples/](examples/) are under the [MIT licence](examples/LICENSE) so you can paste them into your own setup freely.
 
-Copyright Motto Marine International. The Gangway AIS name and logo are not covered by these licences.
+Copyright Gangway AIS. The Gangway AIS name and logo are not covered by these licences.
 
 <sub>AIS data can be missing, delayed or wrong. Not for navigation.</sub>
