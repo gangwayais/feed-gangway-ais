@@ -14,6 +14,8 @@ Your setup begins on that page. It says what your station sends and what you get
 
 This repository is a companion to the page. It holds example files, notes for common programs and help when nothing arrives. Each example uses placeholders. Your own host, port and HTTPS address come from the feed page.
 
+**One-command install:** [github.com/gangwayais/gangway-feeder](https://github.com/gangwayais/gangway-feeder) sets up a Raspberry Pi or Linux feeder with your station key in one line. It also holds a Signal K plugin for boats.
+
 ## What feeding us changes
 
 Feeding us adds one destination to your receiver. It changes nothing for the other networks you feed. Your receiver, your aerial and your other outputs stay as they are. We ask for no exclusivity and you can stop when you like.
