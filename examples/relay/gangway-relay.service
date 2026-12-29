@@ -1,0 +1,19 @@
+# systemd unit: takes plain UDP on this computer (127.0.0.1 port 10120) and posts it to Gangway AIS with your key.
+# Copy to /etc/systemd/system/gangway-relay.service, replace the placeholder, then run
+#   sudo chmod 600 /etc/systemd/system/gangway-relay.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now gangway-relay
+# Get <your-https-address> on https://gangwayais.com/ais/feed/
+# A % in the address must be written %%.
+
+[Unit]
+Description=Gangway AIS relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/AIS-catcher -x 127.0.0.1 10120 -H "<your-https-address>" INTERVAL 30
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,6 @@
 # The part of a docker-shipfeeder compose file that adds Gangway AIS.
-# Keep the rest of your own file as it is. Only the UDP_FEEDS line matters here.
-# Get <your-host> and <your-port> on https://gangwayais.com/stations/feed-us/
+# Keep the rest of your own file as it is. Only the GANGWAY_FEEDER_KEY line matters here.
+# Get your key on https://gangwayais.com/ais/feed/
 
 services:
   shipfeeder:
@@ -8,5 +8,5 @@ services:
     container_name: shipfeeder
     restart: unless-stopped
     environment:
-      # One entry per network, separated by commas. Add ours to the ones you have.
-      - UDP_FEEDS=${UDP_FEEDS}
+      # Your station key, from the .env file beside this one.
+      - GANGWAY_FEEDER_KEY=${GANGWAY_FEEDER_KEY}

@@ -1,7 +1,7 @@
 {
   "config": "aiscatcher",
   "version": 1,
-  "udp": [
-    { "host": "<your-host>", "port": "<your-port>" }
+  "http": [
+    { "url": "<your-https-address>", "interval": 30 }
   ]
 }

@@ -10,9 +10,11 @@ Setup notes, example configurations and troubleshooting for AIS station owners w
 
 ### [gangwayais.com/stations/feed-us/](https://gangwayais.com/stations/feed-us/)
 
-Your setup begins on that page. It says what your station sends and what you get back, and how a station that keeps sending can earn a station plan with a [station data key](#station-data) of its own. From there the feed page gives your station its own address, asks you to accept the station terms and opens a private station page for you. That step tells us who runs each station and how to reach you about it.
+Your setup begins on that page. It says what your station sends and what you get back, and how a station that keeps sending can earn a station plan with a [station data key](#station-data) of its own. From there the [feed page](https://gangwayais.com/ais/feed/) gives your station its own address and key, asks you to accept the station terms and opens a private station page for you. That step tells us who runs each station and how to reach you about it.
 
-This repository is a companion to the page. It holds example files, notes for common programs and help when nothing arrives. Each example uses placeholders. Your own host, port and HTTPS address come from the feed page.
+This repository is a companion to the page. It holds example files, notes for common programs and help when nothing arrives. Each example uses placeholders. Your own HTTPS address and key come from the [feed page](https://gangwayais.com/ais/feed/).
+
+A new station sends over HTTPS with its own key. Plain UDP to a port of ours is not taken from new stations. A station that already sends by UDP to its own port goes on as it is.
 
 **One-command install:** [github.com/gangwayais/gangway-feeder](https://github.com/gangwayais/gangway-feeder) sets up a Raspberry Pi or Linux feeder with your station key in one line. It also holds a Signal K plugin for boats.
 
@@ -26,8 +28,8 @@ Feeding us adds one destination to your receiver. It changes nothing for the oth
 - [AIS-catcher](#ais-catcher)
 - [docker-shipfeeder](#docker-shipfeeder)
 - [AIS Dispatcher](#ais-dispatcher)
-- [Plain UDP from other software](#plain-udp-from-other-software)
-- [The HTTPS door](#the-https-door)
+- [Programs that only send UDP](#programs-that-only-send-udp)
+- [Any program that can post](#any-program-that-can-post)
 - [Your station page](#your-station-page)
 - [Station data](#station-data)
 - [Troubleshooting](#troubleshooting)
@@ -35,54 +37,53 @@ Feeding us adds one destination to your receiver. It changes nothing for the oth
 
 ## Before you start
 
-1. Read [Feed us](https://gangwayais.com/stations/feed-us/) and follow **Feed a station**.
-2. On the feed page, name your station if you like, give your email and accept the [station terms](https://gangwayais.com/ais/feed/terms/).
-3. The page then shows your host and your UDP port. The port is yours alone. Keep it to yourself.
-4. Add one output to your program with the lines below.
-5. Go back to the feed page. Its live check looks for your station and opens its private page.
+1. Open the [feed page](https://gangwayais.com/ais/feed/).
+2. Give your email, name your station if you like and accept the [Station Agreement](https://gangwayais.com/legal/station/).
+3. Pick what you use. The page shows the steps with your own address and key already in them. Keep both to yourself.
+4. Add the output to your program with the lines below.
+5. Stay on the feed page. It checks for your station every 10 seconds and then opens its private page.
 
 The examples use these placeholders.
 
 | Placeholder | Where it comes from |
 |---|---|
-| `<your-host>` | The host shown on the feed page |
-| `<your-port>` | Your UDP port shown on the feed page |
-| `<your-https-address>` | The HTTPS address shown on the feed page, only if you choose the HTTPS door |
+| `<your-https-address>` | The link the feed page shows in the AIS-catcher steps. It ends with your key |
+| `<your-key>` | Your station key, shown on the feed page. It starts with `gw` |
 
-Send NMEA as your receiver gives it. One `!AIVDM` sentence per line, by UDP.
+Keep the quotes around the address. Without them some shells, the one on a Mac for example, refuse the line.
 
 ## AIS-catcher
 
 ### Command line
 
-Add one `-u` output to the command you already run.
+Add one `-H` output to the command you already run.
 
 ```sh
-AIS-catcher -d:0 -u <your-host> <your-port>
+AIS-catcher -d:0 -H "<your-https-address>" INTERVAL 30
 ```
 
 If the command already sends to other networks, keep those outputs and add ours after them.
 
 ```sh
-AIS-catcher -d:0 -u <other-network-host> <other-network-port> -u <your-host> <your-port>
+AIS-catcher -d:0 -u <other-network-host> <other-network-port> -H "<your-https-address>" INTERVAL 30
 ```
 
-Leave the output format on its default, which is NMEA. Do not add `JSON on` to our output.
+Leave the protocol on its default, which carries the NMEA sentences. With `INTERVAL 30` it posts every 30 seconds, so the first messages take up to half a minute to show.
 
 ### Web interface
 
-Open Settings, then Output, then UDP. Enter your host and your port and save. It starts at once.
+Open Settings, then Outputs. Press + Add output, choose HTTP, enter your address, leave the protocol on its default and save.
 
 ### Configuration file
 
-AIS-catcher installed as a service on Debian or Raspberry Pi OS reads its settings from `/etc/AIS-catcher`. Add our entry to the `udp` list in `config.json`. Keep the entries you already have.
+AIS-catcher installed as a service on Debian or Raspberry Pi OS reads its settings from `/etc/AIS-catcher`. Add our entry to the `http` list in `config.json`. Keep the entries you already have.
 
 ```json
 {
   "config": "aiscatcher",
   "version": 1,
-  "udp": [
-    { "host": "<your-host>", "port": "<your-port>" }
+  "http": [
+    { "url": "<your-https-address>", "interval": 30 }
   ]
 }
 ```
@@ -95,54 +96,72 @@ sudo systemctl restart ais-catcher
 
 See [examples/ais-catcher](examples/ais-catcher/).
 
+### dAISy and other USB receivers
+
+AIS-catcher reads the receiver itself. A dAISy gives NMEA over USB at 38400 baud.
+
+```sh
+AIS-catcher -e 38400 /dev/ttyACM0 -H "<your-https-address>" INTERVAL 30
+```
+
+On Windows use the COM port of the receiver, such as `COM3`.
+
 ## docker-shipfeeder
 
-Get your port on the feed page first. Then add your address to `UDP_FEEDS` in your `docker-compose.yml` or your `.env` file.
+Shipfeeder sends to us natively, by HTTPS with your station key. Put the key in the `.env` file beside your `docker-compose.yml`.
+
+```
+GANGWAY_FEEDER_KEY=<your-key>
+```
+
+If your `docker-compose.yml` has no Gangway line yet, add it to the environment of the shipfeeder service.
 
 ```yaml
 environment:
-  - UDP_FEEDS=<your-host>:<your-port>
+  - GANGWAY_FEEDER_KEY=${GANGWAY_FEEDER_KEY}
 ```
 
-If `UDP_FEEDS` already has entries, add ours after a comma.
-
-```
-UDP_FEEDS=<other-feed-host>:<other-feed-port>,<your-host>:<your-port>
-```
-
-Then recreate the container.
+Then pull the newest Shipfeeder and restart it. The feeds you have stay on.
 
 ```sh
-docker compose up -d
+docker compose pull && docker compose up -d
 ```
-
-Every station feeds with its own station key from the feed page, so it keeps its name, its history and its own page.
 
 See [examples/docker-shipfeeder](examples/docker-shipfeeder/).
 
-## AIS Dispatcher
+## Programs that only send UDP
+
+AIS Dispatcher, rtl-ais, OpenCPN, kplex and Signal K send plain UDP, which cannot carry your key. They send to AIS-catcher on the same computer. AIS-catcher adds the key and posts to us. It is free for Linux, Windows and macOS.
+
+Run it beside your program and leave it running.
+
+```sh
+AIS-catcher -x 127.0.0.1 10120 -H "<your-https-address>" INTERVAL 30
+```
+
+Then point your program at address `127.0.0.1`, port `10120`. To run it as a service on Linux see [examples/relay](examples/relay/).
+
+### AIS Dispatcher
 
 Open Configuration, then Output. Add a destination.
 
 | Field | Value |
 |---|---|
-| Destination IP | `<your-host>` |
-| Port | `<your-port>` |
+| Destination IP | `127.0.0.1` |
+| Port | `10120` |
 | Comment | `Gangway AIS` |
 
 Save. The destinations you already have stay as they are.
 
-## Plain UDP from other software
-
-Programs that can send NMEA by UDP can feed us. Send the `!AIVDM` sentences as your receiver gives them, one per line, to your host and port.
-
 ### rtl-ais
 
+Add this to the command you run. rtl-ais keeps sending where it sends now.
+
 ```sh
-rtl_ais -h <your-host> -P <your-port>
+-U 127.0.0.1:10120
 ```
 
-rtl-ais sends to one destination. To feed several networks from one dongle, send rtl-ais to kplex on the same computer and let kplex pass the sentences on to each network. See [examples/kplex/kplex-rtl-ais.conf](examples/kplex/kplex-rtl-ais.conf).
+An older rtl-ais without `-U` sends to one destination only. Send it to kplex on the same computer and let kplex pass the sentences on. See [examples/kplex/kplex-rtl-ais.conf](examples/kplex/kplex-rtl-ais.conf).
 
 ### OpenCPN
 
@@ -152,30 +171,11 @@ Open Options, then Connections, then Add Connection.
 |---|---|
 | Type | Network |
 | Protocol | UDP |
-| Address | `<your-host>` |
-| DataPort | `<your-port>` |
+| Address | `127.0.0.1` |
+| DataPort | `10120` |
 | Output on this port | ticked |
 
 Apply. OpenCPN forwards what your receiver hears only while it runs.
-
-### dAISy
-
-A dAISy receiver gives NMEA over USB at 38400 baud. On Linux or a Raspberry Pi, kplex reads it and sends it on by UDP. On Windows, AIS Dispatcher reads the serial port and sends it on.
-
-```ini
-[serial]
-filename=/dev/ttyACM0
-direction=in
-baud=38400
-
-[udp]
-direction=out
-address=<your-host>
-port=<your-port>
-ofilter=+AIVDM:-all
-```
-
-See [examples/kplex/kplex-daisy.conf](examples/kplex/kplex-daisy.conf).
 
 ### A Class B transponder through kplex
 
@@ -185,31 +185,23 @@ See [examples/kplex/kplex-transponder.conf](examples/kplex/kplex-transponder.con
 
 ### Signal K
 
-Use the UDP output of the AIS forwarding plugin with your host and port.
+Our own plugin sends with your key and needs no AIS-catcher. It is in [github.com/gangwayais/gangway-feeder](https://github.com/gangwayais/gangway-feeder). With the AIS forwarding plugin instead, add a UDP endpoint with address `127.0.0.1` and port `10120`.
 
-## The HTTPS door
+## Any program that can post
 
-Instead of UDP your station can post what it hears over HTTPS. The connection is encrypted, the station has a key of its own and each batch gets a reply. It lands on the same station with the same name and page. Choose one door, not both.
-
-The feed page shows your HTTPS address. The key is part of it. Keep it to yourself.
-
-In AIS-catcher add this output.
+Send the NMEA sentences, one per line, by HTTPS POST with your key in the header. Each batch gets a reply.
 
 ```sh
-AIS-catcher -d:0 -H "<your-https-address>" INTERVAL 30
+curl -H "Authorization: Bearer <your-key>" --data-binary @sentences.txt https://feed.gangwayais.com/api/ingest
 ```
-
-Leave the protocol on its default, which carries the NMEA sentences. In the web interface open Settings, then Output, then HTTP. Enter the address there.
-
-Other programs that can post send the NMEA sentences, one per line, to the same address.
 
 ## Your station page
 
 Your station page is private to you. It opens only from its own long address, which the feed page gives you. It shows your station's history, its uptime, where it heard vessels and the vessels only your station heard.
 
-- **Find it the first time.** Open the [feed page](https://gangwayais.com/ais/feed/) from a browser on the same internet connection as your receiver. Once your station sends, the live check finds it and links to its page.
+- **Find it the first time.** Stay on the [feed page](https://gangwayais.com/ais/feed/) in the browser where you started. Once your station sends, it links to the station page.
 - **Lost the link?** Ask for it on [gangwayais.com/ais/station/](https://gangwayais.com/ais/station/). We send it to the email your station gave us.
-- **Give it a name.** A station is known by its own port number or by a code worked out from its connection. Give it a name on the feed page and the name is what your page shows.
+- **Give it a name.** Give it one on the feed page or later on your station page. The name is what your page shows.
 - **Link it to your account.** About a week after your station starts, its page shows how it stands against the [entry rules](https://gangwayais.com/stations/feed-us/). You can join from that page. You accept the Station Agreement and your station links to your account. Nothing changes on your receiver.
 
 ## Station data
@@ -242,43 +234,34 @@ Station Professional is by invitation. Your station page shows the limits of you
 ## Troubleshooting
 
 **The feed page says nothing has arrived.**
-The check looks for a station on the same internet connection as your browser. If your phone is on mobile data or your computer uses a VPN, the check looks at a different connection. Open your station page instead, or browse from the same network as the receiver.
+AIS-catcher posts once a minute, or every 30 seconds with `INTERVAL 30`. Give it a minute. Then look at the output of AIS-catcher: `return code 200` means the batch arrived.
 
-**Check that sentences leave your computer.**
-On Linux or macOS this prints a line for each packet sent to us.
+**"no matches found" or a line that stops at the question mark.**
+The address stands without quotes. Put it in double quotes, as in the examples.
 
-```sh
-sudo tcpdump -n -i any udp and dst port <your-port>
-```
+**Return code 401.**
+The key is not right. Copy the address again with the copy button on the feed page.
 
-If nothing prints, the program is not sending. Check the output lines for a typing error in the host or the port. The copy button on the feed page avoids that.
+**My program sends by UDP and nothing arrives.**
+A new station cannot send UDP to us directly. Send to AIS-catcher on the same computer, as under [Programs that only send UDP](#programs-that-only-send-udp).
 
 **Check that you send NMEA.**
-Each line must start with `!AIVDM` (or `!AIVDO` for your own vessel, which we do not use). JSON output or decoded text does not arrive as a station.
-
-**UDP, not TCP.**
-The port takes UDP. A TCP client output to the same port does not connect.
-
-**One door only.**
-If you send by UDP and by HTTPS at once, turn one off.
-
-**The network blocks outgoing UDP.**
-Some office, campus or hotel networks block it. The HTTPS door uses the same port as web pages and often gets through.
+Each line must start with `!AIVDM` (or `!AIVDO` for your own vessel, which we do not use).
 
 **The station page says the station is muted.**
 A station that keeps sending impossible positions is muted for an hour at a time. Check that you send live reception from your own receiver and not a recording, a test file or a replay.
 
 **Vessels only my station hears are not on the chart yet.**
-For the first 24 hours a new station is on trial. Vessels that another source also hears appear at once. Vessels only your station hears are recorded and counted and appear on the chart when the day is up.
+A new station is checked first. What it hears shows on its own page at once, while its vessels stay off the public chart until the check is done: usually within a day, up to a few days where no other station hears the same vessels. Then vessels that another source also hears appear at once. Vessels only your station hears are recorded and counted and appear once its first 24 hours on the chart are up.
 
 **My internet address changes.**
-With your own port your station keeps its name and history when the address changes. Without one your station is known by a code worked out from its connection and a new address starts a new code.
+Nothing to do. Your station is known by its key and keeps its name and history.
 
 **My station data key answers "paused".**
 The key works while your station sends and holds its plan. Check that your station page shows it on air and the plan running. If it does and the key still answers paused, write to [desk@gangwayais.com](mailto:desk@gangwayais.com).
 
 **Still stuck?**
-Open an issue with the [feeding help template](https://github.com/gangwayais/feed-gangway-ais/issues/new/choose) or write to [desk@gangwayais.com](mailto:desk@gangwayais.com). Never post your port, your HTTPS address or your station page address in a public issue.
+Open an issue with the [feeding help template](https://github.com/gangwayais/feed-gangway-ais/issues/new/choose) or write to [desk@gangwayais.com](mailto:desk@gangwayais.com). Never post your key, your HTTPS address or your station page address in a public issue.
 
 ## Licence
 
